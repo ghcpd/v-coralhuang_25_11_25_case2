@@ -1,0 +1,69 @@
+{
+  "project": "flask_searchablemixin_empty_result_bug",
+  "problems_detected": [
+    {
+      "id": "empty-branch-id-equals-0",
+      "description": "Empty search results were represented as cls.query.filter_by(id=0)",
+      "impact": [
+        "Confusing logs/inspectors because it looks like a real filter",
+        "Breaks if an id=0 row exists",
+        "Pagination/routes may misbehave"
+      ]
+    },
+    {
+      "id": "no-result-vs-search-failed",
+      "description": "No clear distinction between \"no matches\" and \"search failed/empty ids list\"",
+      "impact": [
+        "UI cannot render \"search unavailable\" vs \"no results\""
+      ]
+    },
+    {
+      "id": "inconsistent-return-type",
+      "description": "Return type varied depending on search outcome (sometimes a real Query, sometimes ad-hoc empty query)",
+      "impact": [
+        "Callers need ad-hoc checks; brittle integrations"
+      ]
+    },
+    {
+      "id": "no-canonical-empty-helper",
+      "description": "No canonical empty-search constructor led to inconsistent patterns across models",
+      "impact": [
+        "Developers invent filter_by(id=0), filter(False), empty list, etc."
+      ]
+    }
+  ],
+  "fixes_applied": [
+    {
+      "id": "searchable-mixin-refactor",
+      "files": ["models.py"],
+      "details": "Added SearchableMixin.empty_search() using WHERE false; search() now always returns (Query, total), trusts ids list length, and preserves backend order with a CASE expression."
+    },
+    {
+      "id": "tests-expanded",
+      "files": ["test_search_empty.py"],
+      "details": "Added coverage for empty results, misreported totals, stale/missing DB rows, order preservation, and paginate safety."
+    },
+    {
+      "id": "documentation",
+      "files": ["README.md"],
+      "details": "Documented why id=0 hacks are discouraged and the recommended empty_search pattern."
+    }
+  ],
+  "contract_changes": [
+    {
+      "previous": "search() sometimes returned cls.query.filter_by(id=0) for empty results",
+      "current": "search() always returns (Query, total); empty uses cls.empty_search() which compiles to WHERE false; total = len(ids)."
+    }
+  ],
+  "tests": {
+    "command": "python -m pip install -r requirements.txt; pytest",
+    "result": "passed",
+    "summary": "5 passed",
+    "duration_seconds": 0.48,
+    "notes": "Dependencies installed (Flask, Flask-SQLAlchemy, SQLAlchemy 2.x, pytest)."
+  },
+  "followups": [
+    "If you need to distinguish search failures from empty results, extend query_index() to raise/return a sentinel and handle it in search().",
+    "Ensure other models sharing this mixin adopt the same empty_search pattern."
+  ]
+}
