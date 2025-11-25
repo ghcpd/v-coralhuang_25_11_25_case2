@@ -1,0 +1,85 @@
+{
+  "problems_detected": [
+    {
+      "id": 1,
+      "description": "Returning cls.query.filter_by(id=0) to represent an empty search result",
+      "impact": [
+        "Confusing logs and frontend display",
+        "Incorrect behavior if id==0 exists",
+        "Inconsistent return type/semantics across codebase"
+      ]
+    },
+    {
+      "id": 2,
+      "description": "No distinction between 'no match' and 'search backend misreported totals or returned empty ids'",
+      "impact": ["UI cannot render 'search unavailable' vs 'no results'", "Upstream error handling ambiguous"]
+    },
+    {
+      "id": 3,
+      "description": "No canonical empty query helper, causing inconsistent ad-hoc patterns",
+      "impact": ["Different modules use varying patterns (id=0, filter(False), [], etc.)"]
+    }
+  ],
+  "fixes_applied": [
+    {
+      "file": "models.py",
+      "changes": [
+        "Added SearchableMixin.empty_query() returning cls.query.filter(False)",
+        "Refactored query_index() to always return (query, total) where query is a SQLAlchemy Query", 
+        "Empty ids list returns cls.empty_query(), total=0",
+        "When ids are present, build a query and preserve index ordering via SQL CASE",
+        "Prefer len(ids) as total (trust the actual ids list)"
+      ]
+    },
+    {
+      "file": "test_search_empty.py",
+      "changes": [
+        "Added tests to cover empty results, misreported total with empty ids, ordering preservation, missing DB rows, and safe pagination on empty queries"
+      ]
+    },
+    {
+      "file": "README.md",
+      "changes": [
+        "Document why filter_by(id=0) is discouraged and show pattern using filter(False)",
+        "Explain contract changes and caller implications"
+      ]
+    }
+  ],
+  "return_contract_change": {
+    "old": "(query, total) where query might use ad-hoc filter_by(id=0) for empty result",
+    "new": "(query, total) where query is always an SQLAlchemy Query object; when empty use cls.empty_query() (filter(False)); total is len(ids) returned by index",
+    "note": "Callers that assumed reported_total or that `id==0` never exists should consider updating. In particular, we intentionally set total=len(ids) to avoid trusting misreported totals from a search backend. If you prefer to show a backend-reported total, adapt the mixin to return both 'reported_total' and 'ids_total'."
+  },
+  "test_results": {
+    "ran_tests": false,
+    "explanation": "Automated test run could not be executed in this environment because no system Python executable is available. Please run the tests locally using the provided run_test.ps1 or run_test.sh scripts.",
+    "how_to_run": {
+      "powershell": [
+        "python -m venv .venv",
+        "Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass    # if needed",
+        ".\\.venv\\Scripts\\Activate.ps1",
+        "python -m pip install -r requirements.txt",
+        "python -m pytest -q"
+      ],
+      "bash": [
+        "python -m venv .venv",
+        "source .venv/bin/activate",
+        "python -m pip install -r requirements.txt",
+        "pytest -q"
+      ]
+    },
+    "tests_present": [
+      "test_search_empty.py (covers empty search, misreported total, id ordering, missing DB rows, pagination)"
+    ],
+    "last_run": {
+      "attempted": true,
+      "success": false,
+      "reason": "No system python binary was found when trying to run run_test.sh. The workspace does not have Python available in the environment used for running the test runner."
+    }
+  },
+  "notes_for_maintainers": [
+    "This change keeps a stable API contract returning (query, total) but normalizes the empty query to the canonical filter(False) pattern.",
+    "If business logic needs a 'reported_total' separate from the number of ids returned by the index, extend query_index() to return both values explicitly.",
+    "Consider writing integration tests against your real search backend to ensure consistency between the backend's reported totals and ids pagination behavior."
+  ]
+}
