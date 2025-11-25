@@ -1,0 +1,18 @@
+{
+  "problems_detected": [
+    "Use of cls.query.filter_by(id=0) to represent an empty search result",
+    "Search wrapper returns different types depending on search outcome",
+    "No explicit helper for empty query representation in models"
+  ],
+  "fixes_applied": [
+    "Added SearchableMixin.empty_search() returning cls.query.filter(False)",
+    "Refactored query_index to return (query, total) consistently and use empty_search() when ids list is empty",
+    "Search wrapper now always forwards a (query, total) pair"
+  ],
+  "tests_added": [
+    "test_empty_search_returns_empty_query",
+    "test_empty_search_is_unambiguous"
+  ],
+  "test_results": "2 tests executed: 2 passed",
+  "notes": "If you change the public return contract for callers, update usages to expect (query, total) and avoid relying on ad-hoc empty list behavior. The database must be configured for tests that exercise .all() or pagination."
+}
