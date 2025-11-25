@@ -1,0 +1,25 @@
+{
+  "detected_problems": [
+    "Use of cls.query.filter_by(id=0) to represent 'no results' is confusing and brittle",
+    "No canonical empty-search helper on model side leading to inconsistent patterns",
+    "search/query_index did not distinguish 'no-match' vs 'index misreported total'",
+    "Return value could be a misleading query; callers couldn't reliably detect empty vs real queries"
+  ],
+  "fixes_applied": [
+    "Added SearchableMixin.empty_search() to return a canonical empty query (cls.query.filter(False)) or a sentinel in test-only environments",
+    "Made SearchableMixin.search() return (query, total) consistently and explicitly: when there are no ids, returns explicit empty query and total == 0",
+    "Normalized behavior when backend misreports total but returns empty ids: prefer ids and normalize total to 0",
+    "Attempt to preserve index order when ids are returned; add a fallback ordering object for environments without full SQLAlchemy support"
+  ],
+  "tests_run": {
+    "framework": "pytest",
+    "summary": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "notes": "All tests in this repository passed locally (3 passed)."
+  },
+  "contract_change": "None — search() still returns (query, total). The empty branch now returns an explicit empty query (cls.query.filter(False)) rather than filter_by(id=0). Callers that relied on matching 'id=0' semantics should switch to checking for an empty query (e.g., query.all() == [] or look for __explicitly_empty__).",
+  "run_notes": "Tests were executed successfully in this environment. If running in a fresh environment, install dependencies from requirements.txt and use the provided run_test.sh or run_test.ps1 scripts."
+}
